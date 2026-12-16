@@ -33,7 +33,7 @@ jobs:
       - run: flutter pub get
       - run: flutter build apk --release
       - run: cp build/app/outputs/flutter-apk/app-release.apk super-jump-bros-android.apk
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v7
         with:
           name: apk
           path: super-jump-bros-android.apk
@@ -56,7 +56,7 @@ jobs:
       - run: flutter pub get
       - run: flutter build linux --release
       - run: tar -czf super-jump-bros-linux-x64.tar.gz -C build/linux/x64/release/bundle .
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v7
         with:
           name: linux
           path: super-jump-bros-linux-x64.tar.gz
@@ -75,7 +75,7 @@ jobs:
       - run: flutter pub get
       - run: flutter build windows --release
       - run: Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath super-jump-bros-windows-x64.zip
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v7
         with:
           name: windows
           path: super-jump-bros-windows-x64.zip
@@ -94,7 +94,7 @@ jobs:
       - run: flutter pub get
       - run: flutter build macos --release
       - run: ditto -c -k --sequesterRsrc --keepParent build/macos/Build/Products/Release/*.app super-jump-bros-macos.zip
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v7
         with:
           name: macos
           path: super-jump-bros-macos.zip
@@ -115,7 +115,7 @@ jobs:
       # sideloaded with Xcode / Sideloadly / AltStore on your own iPhone.
       - run: flutter build ios --release --no-codesign
       - run: cd build/ios/iphoneos && zip -r --symlinks "$GITHUB_WORKSPACE/super-jump-bros-ios-unsigned.zip" Runner.app
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v7
         with:
           name: ios
           path: super-jump-bros-ios-unsigned.zip
@@ -126,7 +126,7 @@ jobs:
     needs: [android, linux, windows, macos, ios]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/download-artifact@v5
+      - uses: actions/download-artifact@v8
         with:
           path: dist
           merge-multiple: true
