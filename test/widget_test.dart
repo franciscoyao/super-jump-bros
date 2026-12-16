@@ -35,6 +35,7 @@ void registerOverlays(SuperJumpGame game) {
     'gameover',
     'controls',
     'sync',
+    'paused',
   ]) {
     game.overlays.addEntry(name, (_, _) => const SizedBox.shrink());
   }

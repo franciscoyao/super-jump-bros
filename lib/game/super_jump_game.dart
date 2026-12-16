@@ -524,6 +524,43 @@ class SuperJumpGame extends FlameGame with HasKeyboardHandlerComponents {
 
   void closeDownloads() => overlays.remove('download');
 
+  /// True while the pause menu is open and the run is frozen.
+  bool get isPaused => _paused;
+  bool _paused = false;
+
+  /// Freezes the run and opens the pause menu.
+  void pauseGame() {
+    if (status.value != GameStatus.playing || _paused) return;
+    _paused = true;
+    input.reset();
+    overlays.add('paused');
+    pauseEngine();
+  }
+
+  /// Unfreezes the run and closes the pause menu.
+  void resumeGame() {
+    if (!_paused) return;
+    _paused = false;
+    overlays.remove('paused');
+    resumeEngine();
+  }
+
+  /// Restarts the run from the pause menu.
+  void restartFromPause() {
+    _paused = false;
+    overlays.remove('paused');
+    resumeEngine();
+    restart();
+  }
+
+  /// Leaves the run and returns to the main menu.
+  void quitToMenu() {
+    _paused = false;
+    overlays.remove('paused');
+    resumeEngine();
+    backToMenu();
+  }
+
   /// True while the main menu is the frontmost screen (used so the keyboard
   /// shortcut does not start a run from inside the store or another panel).
   bool get isMenuVisible =>
@@ -814,6 +851,15 @@ class _KeyboardController extends Component with KeyboardHandler {
         keysPressed.contains(LogicalKeyboardKey.keyW);
 
     if (event is KeyDownEvent) {
+      // Esc toggles the pause menu while a run is in progress.
+      if (keysPressed.contains(LogicalKeyboardKey.escape)) {
+        if (game.isPaused) {
+          game.resumeGame();
+        } else if (game.status.value == GameStatus.playing) {
+          game.pauseGame();
+        }
+        return true;
+      }
       final confirm =
           keysPressed.contains(LogicalKeyboardKey.enter) ||
           keysPressed.contains(LogicalKeyboardKey.space);

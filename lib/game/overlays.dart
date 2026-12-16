@@ -58,6 +58,9 @@ class HudOverlay extends StatelessWidget {
                   builder: (_, value, _) => Text('x$value', style: _chipTextStyle),
                 ),
               ),
+              // Room for the pause button, which [TouchControls] draws in the
+              // top-right corner on top of this bar.
+              const SizedBox(width: 52),
             ],
           ),
         ),
@@ -100,32 +103,190 @@ class _Chip extends StatelessWidget {
   }
 }
 
-/// On-screen controls: the character runs by itself, so a single jump button
-/// is all the player needs.
-class TouchControls extends StatelessWidget {
+/// On-screen controls for touch devices.
+///
+/// The character runs by itself, so jumping is the only action. To keep it
+/// comfortable on a phone the whole screen is a jump surface: tapping (or
+/// holding) anywhere makes the character jump, and holding makes the jump go
+/// higher. A large translucent pad shows where to tap and a pause button sits
+/// in the top-right corner.
+class TouchControls extends StatefulWidget {
   const TouchControls({super.key, required this.game});
 
   final SuperJumpGame game;
 
   @override
+  State<TouchControls> createState() => _TouchControlsState();
+}
+
+class _TouchControlsState extends State<TouchControls> {
+  /// Fingers currently on the screen. Jumping stays active while at least one
+  /// finger is down, so landing a second tap never cancels the first.
+  int _pointers = 0;
+  bool _pressed = false;
+  bool _showHint = true;
+
+  void _onDown(PointerDownEvent _) {
+    _pointers++;
+    if (_pressed) return;
+    HapticFeedback.lightImpact();
+    setState(() {
+      _pressed = true;
+      _showHint = false;
+    });
+    widget.game.input.jump = true;
+  }
+
+  void _onUp(PointerEvent _) {
+    _pointers = (_pointers - 1).clamp(0, 16);
+    if (_pointers > 0) return;
+    if (mounted) setState(() => _pressed = false);
+    widget.game.input.jump = false;
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final input = game.input;
-    // One jump button, pinned to the bottom-right corner.
-    return Positioned.fill(
-      child: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            mainAxisAlignment: MainAxisAlignment.end,
-            children: [
-              _HoldButton(
-                label: 'JUMP',
-                size: 104,
-                color: const Color(0xFFFF7043),
-                onChanged: (pressed) => input.jump = pressed,
+    // Scale the pad with the screen so it stays thumb-sized on a phone and
+    // never eats too much of the view on a tablet.
+    final padSize = (MediaQuery.sizeOf(context).shortestSide * 0.34).clamp(
+      92.0,
+      150.0,
+    );
+
+    return Stack(
+      children: [
+        // The whole screen is the jump button.
+        Positioned.fill(
+          child: Listener(
+            behavior: HitTestBehavior.opaque,
+            onPointerDown: _onDown,
+            onPointerUp: _onUp,
+            onPointerCancel: _onUp,
+          ),
+        ),
+        Positioned.fill(
+          child: SafeArea(
+            child: Stack(
+              children: [
+                Positioned(
+                  right: 24,
+                  bottom: 24,
+                  child: IgnorePointer(
+                    child: _JumpPad(size: padSize, pressed: _pressed),
+                  ),
+                ),
+                // Fades out the first time the player jumps.
+                if (_showHint)
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: 24 + padSize + 20,
+                    child: const IgnorePointer(child: _TapHint()),
+                  ),
+                Positioned(
+                  top: 10,
+                  right: 16,
+                  child: _PauseButton(onTap: widget.game.pauseGame),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// The big round button that shows where to tap to jump.
+class _JumpPad extends StatelessWidget {
+  const _JumpPad({required this.size, required this.pressed});
+
+  final double size;
+  final bool pressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedScale(
+      scale: pressed ? 0.94 : 1,
+      duration: const Duration(milliseconds: 80),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 80),
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: const Color(0xFFFF7043).withValues(
+            alpha: pressed ? 0.85 : 0.4,
+          ),
+          border: Border.all(
+            color: Colors.white.withValues(alpha: 0.75),
+            width: 2,
+          ),
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              Icons.keyboard_double_arrow_up_rounded,
+              color: Colors.white,
+              size: size * 0.34,
+            ),
+            Text(
+              'JUMP',
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: size * 0.17,
+                fontWeight: FontWeight.w900,
+                letterSpacing: 1,
               ),
-            ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// One-line hint shown until the player jumps for the first time.
+class _TapHint extends StatelessWidget {
+  const _TapHint();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Text(
+      'TAP ANYWHERE TO JUMP · HOLD TO GO HIGHER',
+      textAlign: TextAlign.center,
+      style: TextStyle(
+        color: Colors.white70,
+        fontSize: 13,
+        fontWeight: FontWeight.w700,
+        letterSpacing: 1.2,
+        shadows: [Shadow(color: Colors.black54, blurRadius: 4, offset: Offset(0, 1))],
+      ),
+    );
+  }
+}
+
+/// Small round button that freezes the run and opens the pause menu.
+class _PauseButton extends StatelessWidget {
+  const _PauseButton({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: 'Pause',
+      child: Material(
+        color: Colors.black.withValues(alpha: 0.35),
+        shape: const CircleBorder(),
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: onTap,
+          child: const Padding(
+            padding: EdgeInsets.all(9),
+            child: Icon(Icons.pause_rounded, color: Colors.white, size: 22),
           ),
         ),
       ),
@@ -133,69 +294,49 @@ class TouchControls extends StatelessWidget {
   }
 }
 
-/// A round button that can be held down.
-class _HoldButton extends StatefulWidget {
-  const _HoldButton({
-    required this.label,
-    this.size = 76,
-    this.color = const Color(0xFF3F51B5),
-    required this.onChanged,
-  });
+/// Shown while the run is frozen, so the player can resume, restart or leave.
+class PauseOverlay extends StatelessWidget {
+  const PauseOverlay({super.key, required this.game});
 
-  final String label;
-  final double size;
-  final Color color;
-  final ValueChanged<bool> onChanged;
-
-  @override
-  State<_HoldButton> createState() => _HoldButtonState();
-}
-
-class _HoldButtonState extends State<_HoldButton> {
-  bool _pressed = false;
-
-  void _set(bool value) {
-    if (_pressed == value) return;
-    setState(() => _pressed = value);
-    widget.onChanged(value);
-  }
+  final SuperJumpGame game;
 
   @override
   Widget build(BuildContext context) {
-    return Listener(
-      onPointerDown: (_) => _set(true),
-      onPointerUp: (_) => _set(false),
-      onPointerCancel: (_) => _set(false),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 90),
-        width: widget.size,
-        height: widget.size,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: widget.color.withValues(alpha: _pressed ? 0.95 : 0.55),
-          border: Border.all(
-            color: Colors.white.withValues(alpha: 0.8),
-            width: 2,
+    return _FullscreenPanel(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Text(
+            'PAUSED',
+            style: TextStyle(
+              color: Colors.white,
+              fontSize: 32,
+              fontWeight: FontWeight.w900,
+              letterSpacing: 3,
+            ),
           ),
-          boxShadow: _pressed
-              ? null
-              : [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.25),
-                    blurRadius: 8,
-                    offset: const Offset(0, 3),
-                  ),
-                ],
-        ),
-        alignment: Alignment.center,
-        child: Text(
-          widget.label,
-          style: const TextStyle(
-            color: Colors.white,
-            fontSize: 22,
-            fontWeight: FontWeight.w900,
+          const SizedBox(height: 20),
+          _BigButton(label: 'RESUME', onTap: game.resumeGame),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            alignment: WrapAlignment.center,
+            children: [
+              TextButton.icon(
+                onPressed: game.restartFromPause,
+                icon: const Icon(Icons.refresh_rounded, size: 18),
+                label: const Text('Restart'),
+                style: TextButton.styleFrom(foregroundColor: Colors.white70),
+              ),
+              TextButton.icon(
+                onPressed: game.quitToMenu,
+                icon: const Icon(Icons.home_rounded, size: 18),
+                label: const Text('Menu'),
+                style: TextButton.styleFrom(foregroundColor: Colors.white70),
+              ),
+            ],
           ),
-        ),
+        ],
       ),
     );
   }

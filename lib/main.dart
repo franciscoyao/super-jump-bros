@@ -1,10 +1,20 @@
 import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'game/overlays.dart';
 import 'game/super_jump_game.dart';
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  // The game is a side-scrolling runner built around a 16:9 view, so it is
+  // meant to be played in landscape on a phone or tablet.
+  await SystemChrome.setPreferredOrientations(const [
+    DeviceOrientation.landscapeLeft,
+    DeviceOrientation.landscapeRight,
+  ]);
+  // Hide the status and navigation bars so the game fills the whole screen.
+  await SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
   runApp(const SuperJumpBrosApp());
 }
 
@@ -19,6 +29,17 @@ class SuperJumpBrosApp extends StatelessWidget {
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFFE53935)),
       ),
+      // Cap the OS font scaling: the HUD and the menus use fixed-size game
+      // text, and a very large accessibility scale would overflow them.
+      builder: (context, child) {
+        final media = MediaQuery.of(context);
+        return MediaQuery(
+          data: media.copyWith(
+            textScaler: media.textScaler.clamp(maxScaleFactor: 1.2),
+          ),
+          child: child!,
+        );
+      },
       home: const GamePage(),
     );
   }
@@ -66,6 +87,7 @@ class _GamePageState extends State<GamePage> {
             'players': (context, game) => PlayersOverlay(game: game),
             'store': (context, game) => StoreOverlay(game: game),
             'sync': (context, game) => SyncOverlay(game: game),
+            'paused': (context, game) => PauseOverlay(game: game),
             'download': (context, game) => DownloadOverlay(game: game),
             'records': (context, game) => RecordsOverlay(game: game),
             'gameover': (context, game) => ResultOverlay(game: game),
