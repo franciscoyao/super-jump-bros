@@ -343,6 +343,10 @@ class PauseOverlay extends StatelessWidget {
 }
 
 /// Main menu: the hub for playing, the store, records and players.
+///
+/// Landscape phones are short and wide, so on those the menu splits into two
+/// columns — the hero (title, player, PLAY) on the left and the secondary
+/// buttons on the right — which keeps PLAY on screen without any scrolling.
 class MainMenuOverlay extends StatelessWidget {
   const MainMenuOverlay({super.key, required this.game});
 
@@ -350,106 +354,151 @@ class MainMenuOverlay extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final size = MediaQuery.sizeOf(context);
+    final landscape = size.width >= size.height;
+
     return _FullscreenPanel(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 440),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Text(
-                'SUPER JUMP BROS',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 34,
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: 2,
-                  shadows: [
-                    Shadow(color: Color(0xFFE53935), offset: Offset(3, 3)),
-                    Shadow(color: Colors.black45, offset: Offset(6, 6)),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 14),
-              ValueListenableBuilder<PlayerProfile?>(
-                valueListenable: game.profile,
-                builder: (_, profile, _) {
-                  if (profile == null) return const SizedBox.shrink();
-                  return Column(
-                    children: [
-                      _CharacterAvatar(
-                        preset: presetById(profile.characterId),
-                        customBase64: profile.customImageBase64,
-                        size: 56,
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        'Playing as ${profile.name}',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      _CoinBalance(
-                        coins: profile.coins,
-                        bestScore: profile.bestScore,
-                      ),
-                    ],
-                  );
-                },
-              ),
-              const SizedBox(height: 22),
-              _BigButton(label: 'PLAY', onTap: game.startGame),
-              const SizedBox(height: 14),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                alignment: WrapAlignment.center,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 820),
+        child: landscape
+            ? Row(
+                mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  _MenuButton(
-                    icon: Icons.storefront_rounded,
-                    label: 'Store',
-                    onTap: game.openStore,
-                  ),
-                  _MenuButton(
-                    icon: Icons.emoji_events_rounded,
-                    label: 'Records',
-                    onTap: game.openRecords,
-                  ),
-                  _MenuButton(
-                    icon: Icons.group_rounded,
-                    label: 'Players',
-                    onTap: game.openPlayers,
-                  ),
-                  _MenuButton(
-                    icon: Icons.cloud_upload_rounded,
-                    label: 'Cloud',
-                    onTap: game.openSync,
-                  ),
-                  _MenuButton(
-                    icon: Icons.download_rounded,
-                    label: 'Download',
-                    onTap: game.openDownloads,
-                  ),
-                  _MenuButton(
-                    icon: Icons.face_retouching_natural,
-                    label: 'Character',
-                    onTap: () => game.openProfileEditor(),
-                  ),
+                  Flexible(child: _MenuHero(game: game)),
+                  const SizedBox(width: 28),
+                  Flexible(child: _MenuActions(game: game)),
+                ],
+              )
+            : Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _MenuHero(game: game),
+                  const SizedBox(height: 22),
+                  _MenuActions(game: game),
                 ],
               ),
-              const SizedBox(height: 20),
-              _LoadoutStrip(game: game),
-              const SizedBox(height: 12),
-              const _HintText(),
+      ),
+    );
+  }
+}
+
+/// The left (or top) half of the menu: branding, the active player and PLAY.
+class _MenuHero extends StatelessWidget {
+  const _MenuHero({required this.game});
+
+  final SuperJumpGame game;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const Text(
+          'SUPER JUMP BROS',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            color: Colors.white,
+            fontSize: 26,
+            fontWeight: FontWeight.w900,
+            letterSpacing: 1.2,
+            height: 1.05,
+            shadows: [
+              Shadow(color: Color(0xFFE53935), offset: Offset(3, 3)),
+              Shadow(color: Colors.black45, offset: Offset(5, 5)),
             ],
           ),
         ),
-      ),
+        const SizedBox(height: 10),
+        ValueListenableBuilder<PlayerProfile?>(
+          valueListenable: game.profile,
+          builder: (_, profile, _) {
+            if (profile == null) return const SizedBox.shrink();
+            return Column(
+              children: [
+                _CharacterAvatar(
+                  preset: presetById(profile.characterId),
+                  customBase64: profile.customImageBase64,
+                  size: 44,
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'Playing as ${profile.name}',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                _CoinBalance(
+                  coins: profile.coins,
+                  bestScore: profile.bestScore,
+                ),
+              ],
+            );
+          },
+        ),
+        const SizedBox(height: 14),
+        _BigButton(label: 'PLAY', onTap: game.startGame),
+      ],
+    );
+  }
+}
+
+/// The right (or bottom) half of the menu: the secondary screens.
+class _MenuActions extends StatelessWidget {
+  const _MenuActions({required this.game});
+
+  final SuperJumpGame game;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          alignment: WrapAlignment.center,
+          children: [
+            _MenuButton(
+              icon: Icons.storefront_rounded,
+              label: 'Store',
+              onTap: game.openStore,
+            ),
+            _MenuButton(
+              icon: Icons.emoji_events_rounded,
+              label: 'Records',
+              onTap: game.openRecords,
+            ),
+            _MenuButton(
+              icon: Icons.group_rounded,
+              label: 'Players',
+              onTap: game.openPlayers,
+            ),
+            _MenuButton(
+              icon: Icons.cloud_upload_rounded,
+              label: 'Cloud',
+              onTap: game.openSync,
+            ),
+            _MenuButton(
+              icon: Icons.download_rounded,
+              label: 'Download',
+              onTap: game.openDownloads,
+            ),
+            _MenuButton(
+              icon: Icons.face_retouching_natural,
+              label: 'Character',
+              onTap: () => game.openProfileEditor(),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        _LoadoutStrip(game: game),
+        const SizedBox(height: 10),
+        const _HintText(),
+      ],
     );
   }
 }
@@ -516,7 +565,10 @@ class _Pill extends StatelessWidget {
   }
 }
 
-/// A rounded secondary menu button.
+/// A compact secondary menu button: icon above a label, like a phone app tile.
+///
+/// The fixed width keeps the tiles lined up in a neat grid so the whole menu
+/// stays short enough to fit a landscape phone screen.
 class _MenuButton extends StatelessWidget {
   const _MenuButton({
     required this.icon,
@@ -530,15 +582,29 @@ class _MenuButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return OutlinedButton.icon(
-      onPressed: onTap,
-      icon: Icon(icon, size: 18),
-      label: Text(label),
-      style: OutlinedButton.styleFrom(
-        foregroundColor: Colors.white,
-        side: BorderSide(color: Colors.white.withValues(alpha: 0.4)),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+    return SizedBox(
+      width: 116,
+      child: OutlinedButton(
+        onPressed: onTap,
+        style: OutlinedButton.styleFrom(
+          foregroundColor: Colors.white,
+          side: BorderSide(color: Colors.white.withValues(alpha: 0.35)),
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 9),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 22),
+            const SizedBox(height: 5),
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -562,7 +628,7 @@ class _LoadoutStrip extends StatelessWidget {
         ];
         if (owned.isEmpty) {
           return const Text(
-            'Buy power-ups in the Store to boost your next run.',
+            'Buy power-ups in the Store.',
             textAlign: TextAlign.center,
             style: TextStyle(color: Colors.white38, fontSize: 12),
           );
@@ -2345,10 +2411,9 @@ class _HintText extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return const Text(
-      'The character runs forward on its own — you only jump!\n'
-      'Keyboard: Space / ↑ to jump · Touch: tap the button in the bottom-right',
+      'Tap anywhere to jump · hold for higher (Space / ↑ on keyboard)',
       textAlign: TextAlign.center,
-      style: TextStyle(color: Colors.white60, fontSize: 13, height: 1.6),
+      style: TextStyle(color: Colors.white60, fontSize: 13, height: 1.5),
     );
   }
 }
@@ -2372,7 +2437,27 @@ class _FullscreenPanel extends StatelessWidget {
           colors: [Color(0xF2101B3A), Color(0xF20B1020)],
         ),
       ),
-      child: Center(child: child),
+      // SafeArea keeps the UI clear of the notch and rounded corners, which
+      // matters now that the game runs landscape full-screen on phones.
+      child: SafeArea(
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            // Center the panel when it fits, but let it scroll instead of
+            // overflowing when a phone screen is too short to show everything.
+            final maxHeight = constraints.maxHeight;
+            final minHeight = maxHeight.isFinite && maxHeight > 32
+                ? maxHeight - 32
+                : 0.0;
+            return SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: minHeight),
+                child: Center(child: child),
+              ),
+            );
+          },
+        ),
+      ),
     );
     return Positioned.fill(
       child: absorbTaps
@@ -2399,7 +2484,7 @@ class _BigButton extends StatelessWidget {
       style: ElevatedButton.styleFrom(
         backgroundColor: const Color(0xFFE53935),
         foregroundColor: Colors.white,
-        padding: const EdgeInsets.symmetric(horizontal: 42, vertical: 16),
+        padding: const EdgeInsets.symmetric(horizontal: 42, vertical: 13),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
         textStyle: const TextStyle(
           fontSize: 18,

@@ -134,12 +134,29 @@ class SuperJumpGame extends FlameGame with HasKeyboardHandlerComponents {
   Color backgroundColor() => const Color(0xFF6EC6FF);
 
   @override
-  Future<void> onLoad() async {
-    camera = CameraComponent.withFixedResolution(
-      width: GameConfig.viewWidth,
-      height: GameConfig.viewHeight,
-      world: world,
+  void onGameResize(Vector2 size) {
+    super.onGameResize(size);
+    if (isLoaded) _fitViewport(size);
+  }
+
+  /// Keeps [GameConfig.viewHeight] world units on screen vertically while the
+  /// visible width follows the device aspect ratio, so the level always fills
+  /// the display (no letterboxing) on any screen shape.
+  void _fitViewport(Vector2 canvasSize) {
+    if (canvasSize.x <= 0 || canvasSize.y <= 0) return;
+    camera.viewfinder.visibleGameSize = Vector2(
+      GameConfig.viewHeight * (canvasSize.x / canvasSize.y),
+      GameConfig.viewHeight,
     );
+  }
+
+  @override
+  Future<void> onLoad() async {
+    camera = CameraComponent(world: world);
+    // Show a fixed vertical slice of the world and let the horizontal slice
+    // grow with the screen, so the game fills the whole display instead of
+    // being letterboxed by black bars on tall phone screens.
+    _fitViewport(size);
 
     add(_KeyboardController(this));
     world.add(_cameraTarget);
