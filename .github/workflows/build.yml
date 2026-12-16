@@ -138,7 +138,5 @@ jobs:
           gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
             gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --latest \
               --title "Download Super Jump Bros" \
-              --notes "One-click downloads for every platform below.
-
-Play instantly in your browser: https://franciscoyao.github.io/super-jump-bros/"
+              --notes "One-click downloads for every platform. Play instantly in your browser: https://franciscoyao.github.io/super-jump-bros/"
           gh release upload "$RELEASE_TAG" dist/* --repo "$GITHUB_REPOSITORY" --clobber
