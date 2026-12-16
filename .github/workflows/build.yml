@@ -41,7 +41,19 @@ jobs:
           channel: stable
           cache: true
       - run: flutter pub get
-      - run: flutter build apk --release
+      - name: Build release APK
+        run: |
+          # `sdkmanager` occasionally unzips a corrupt NDK download ("Error
+          # reading Zip content"), which aborts the build before it really
+          # starts. Retry the build so a flaky download does not break the APK.
+          for attempt in 1 2 3; do
+            if flutter build apk --release; then
+              exit 0
+            fi
+            echo "::warning::APK build attempt $attempt failed; retrying"
+          done
+          echo "APK build failed after 3 attempts"
+          exit 1
       - run: cp build/app/outputs/flutter-apk/app-release.apk super-jump-bros-android.apk
       - uses: actions/upload-artifact@v7
         with:
@@ -95,13 +107,14 @@ jobs:
           path: super-jump-bros-windows-x64.zip
           if-no-files-found: error
 
-  macos:
-    name: macOS
+  apple:
+    name: macOS + iOS
     runs-on: macos-latest
-    # GitHub's macOS arm64 runners are capacity-limited: a job that does not get
-    # a runner is cancelled after ~15 minutes. Treat the Apple jobs as
-    # best-effort so they never fail the whole run or block the other
-    # downloads (the newest macOS/iOS builds stay on the release otherwise).
+    # GitHub's macOS arm64 runners are capacity-limited: when two Apple jobs run
+    # at once only one gets a runner and the other is cancelled after ~15
+    # minutes with no steps. Build both Apple targets in one job so the single
+    # available runner produces both downloads, and mark it best-effort so it
+    # can never block the other platform downloads.
     continue-on-error: true
     steps:
       - uses: actions/checkout@v5
@@ -111,32 +124,21 @@ jobs:
           channel: stable
           cache: true
       - run: flutter pub get
-      - run: flutter build macos --release
-      - run: ditto -c -k --sequesterRsrc --keepParent build/macos/Build/Products/Release/*.app super-jump-bros-macos.zip
+      - name: Build macOS app
+        run: |
+          flutter build macos --release
+          ditto -c -k --sequesterRsrc --keepParent build/macos/Build/Products/Release/*.app super-jump-bros-macos.zip
+      - name: Build unsigned iOS app
+        run: |
+          # No Apple signing certificate in CI, so the .app is unsigned. It can
+          # be sideloaded with Xcode / Sideloadly / AltStore on your own iPhone.
+          flutter build ios --release --no-codesign
+          cd build/ios/iphoneos && zip -r --symlinks "$GITHUB_WORKSPACE/super-jump-bros-ios-unsigned.zip" Runner.app
       - uses: actions/upload-artifact@v7
         with:
           name: macos
           path: super-jump-bros-macos.zip
           if-no-files-found: error
-
-  ios:
-    name: iOS (unsigned)
-    runs-on: macos-latest
-    # See the macOS job: capacity-limited arm64 runners can cancel this job
-    # before it starts, which must not block the other platform downloads.
-    continue-on-error: true
-    steps:
-      - uses: actions/checkout@v5
-      - uses: subosito/flutter-action@v2
-        with:
-          flutter-version: ${{ env.FLUTTER_VERSION }}
-          channel: stable
-          cache: true
-      - run: flutter pub get
-      # No Apple signing certificate in CI, so the .app is unsigned. It can be
-      # sideloaded with Xcode / Sideloadly / AltStore on your own iPhone.
-      - run: flutter build ios --release --no-codesign
-      - run: cd build/ios/iphoneos && zip -r --symlinks "$GITHUB_WORKSPACE/super-jump-bros-ios-unsigned.zip" Runner.app
       - uses: actions/upload-artifact@v7
         with:
           name: ios
@@ -145,7 +147,7 @@ jobs:
 
   release:
     name: Publish downloads
-    needs: [android, linux, windows, macos, ios]
+    needs: [android, linux, windows, apple]
     # Publish whatever was built even if a platform failed or was cancelled, so
     # one bad platform never blocks the rest of the downloads.
     if: always()
