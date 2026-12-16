@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import 'character.dart';
 import 'cloud.dart';
@@ -287,6 +288,11 @@ class MainMenuOverlay extends StatelessWidget {
                     icon: Icons.cloud_upload_rounded,
                     label: 'Cloud',
                     onTap: game.openSync,
+                  ),
+                  _MenuButton(
+                    icon: Icons.download_rounded,
+                    label: 'Download',
+                    onTap: game.openDownloads,
                   ),
                   _MenuButton(
                     icon: Icons.face_retouching_natural,
@@ -2261,6 +2267,202 @@ class _BigButton extends StatelessWidget {
         ),
       ),
       child: Text(label),
+    );
+  }
+}
+
+// ---------------------------------------------------------------- downloads
+
+/// Rolling GitHub release that holds every platform's installer.
+const String _kReleasesUrl =
+    'https://github.com/franciscoyao/super-jump-bros/releases/latest';
+const String _kAssetsUrl = '$_kReleasesUrl/download/';
+const String _kPlayOnlineUrl =
+    'https://franciscoyao.github.io/super-jump-bros/';
+
+/// One downloadable build of the game.
+class _DownloadItem {
+  const _DownloadItem({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.url,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final String url;
+}
+
+const List<_DownloadItem> _kDownloads = <_DownloadItem>[
+  _DownloadItem(
+    icon: Icons.android,
+    title: 'Android',
+    subtitle: 'APK · install straight onto your phone',
+    url: '${_kAssetsUrl}super-jump-bros-android.apk',
+  ),
+  _DownloadItem(
+    icon: Icons.phone_iphone_rounded,
+    title: 'iPhone / iPad',
+    subtitle: 'Unsigned app · sideload with Xcode or AltStore',
+    url: '${_kAssetsUrl}super-jump-bros-ios-unsigned.zip',
+  ),
+  _DownloadItem(
+    icon: Icons.desktop_windows_rounded,
+    title: 'Windows',
+    subtitle: 'ZIP · 64-bit, unzip and run the .exe',
+    url: '${_kAssetsUrl}super-jump-bros-windows-x64.zip',
+  ),
+  _DownloadItem(
+    icon: Icons.laptop_mac_rounded,
+    title: 'macOS',
+    subtitle: 'ZIP · unzip and open the app',
+    url: '${_kAssetsUrl}super-jump-bros-macos.zip',
+  ),
+  _DownloadItem(
+    icon: Icons.computer_rounded,
+    title: 'Linux',
+    subtitle: 'tar.gz · 64-bit build, extract and run',
+    url: '${_kAssetsUrl}super-jump-bros-linux-x64.tar.gz',
+  ),
+  _DownloadItem(
+    icon: Icons.public_rounded,
+    title: 'Play in the browser',
+    subtitle: 'Nothing to install — open and play',
+    url: _kPlayOnlineUrl,
+  ),
+];
+
+/// Opens [url] in the platform browser (which handles the download).
+Future<void> _openDownload(BuildContext context, String url) async {
+  final messenger = ScaffoldMessenger.maybeOf(context);
+  try {
+    if (await launchUrl(Uri.parse(url))) return;
+    throw StateError('launchUrl returned false');
+  } catch (_) {
+    messenger?.showSnackBar(SnackBar(content: Text('Could not open $url')));
+  }
+}
+
+/// One-click installers for every platform the game ships on.
+class DownloadOverlay extends StatelessWidget {
+  const DownloadOverlay({super.key, required this.game});
+
+  final SuperJumpGame game;
+
+  @override
+  Widget build(BuildContext context) {
+    return _FullscreenPanel(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 460),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text(
+                'GET THE GAME',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 26,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: 1.5,
+                ),
+              ),
+              const SizedBox(height: 6),
+              const Text(
+                'Tap a platform to download. Every version shares the same '
+                'online leaderboard and cloud saves.',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: Colors.white60,
+                  fontSize: 13,
+                  height: 1.5,
+                ),
+              ),
+              const SizedBox(height: 18),
+              for (final item in _kDownloads) ...[
+                _DownloadRow(
+                  item: item,
+                  onTap: () => _openDownload(context, item.url),
+                ),
+                const SizedBox(height: 10),
+              ],
+              const SizedBox(height: 8),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  _MiniButton(
+                    label: 'ALL DOWNLOADS',
+                    onTap: () => _openDownload(context, _kReleasesUrl),
+                  ),
+                  const SizedBox(width: 10),
+                  _MiniButton(label: 'Back', onTap: game.closeDownloads),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A single platform row with a GET button.
+class _DownloadRow extends StatelessWidget {
+  const _DownloadRow({required this.item, required this.onTap});
+
+  final _DownloadItem item;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(14),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(
+          color: Colors.white.withValues(alpha: 0.06),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.10)),
+        ),
+        child: Row(
+          children: [
+            Icon(item.icon, color: Colors.white70, size: 26),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    item.title,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    item.subtitle,
+                    style: const TextStyle(
+                      color: Colors.white54,
+                      fontSize: 12.5,
+                      height: 1.3,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 10),
+            _MiniButton(label: 'GET', onTap: onTap),
+          ],
+        ),
+      ),
     );
   }
 }

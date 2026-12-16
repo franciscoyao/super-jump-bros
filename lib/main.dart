@@ -66,6 +66,7 @@ class _GamePageState extends State<GamePage> {
             'players': (context, game) => PlayersOverlay(game: game),
             'store': (context, game) => StoreOverlay(game: game),
             'sync': (context, game) => SyncOverlay(game: game),
+            'download': (context, game) => DownloadOverlay(game: game),
             'records': (context, game) => RecordsOverlay(game: game),
             'gameover': (context, game) => ResultOverlay(game: game),
           },

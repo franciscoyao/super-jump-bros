@@ -38,6 +38,7 @@ dependencies:
   image_picker: ^1.2.4
   http: ^1.7.0
   realtime_client: ^2.13.2
+  url_launcher: ^6.3.3
 
 dev_dependencies:
   flutter_test:

@@ -36,6 +36,14 @@ android {
             signingConfig = signingConfigs.getByName("debug")
         }
     }
+
+    lint {
+        // Android lint crashes while analysing the image_picker plugin's Java
+        // sources ("NoSuchMethodError: JavaDocParser.parseDataItem"), which
+        // aborts the release build. Lint is not needed to produce the APK.
+        checkReleaseBuilds = false
+        abortOnError = false
+    }
 }
 
 kotlin {

@@ -516,6 +516,14 @@ class SuperJumpGame extends FlameGame with HasKeyboardHandlerComponents {
 
   void closeSync() => overlays.remove('sync');
 
+  /// Opens the downloads screen: installers for every platform we ship.
+  void openDownloads() {
+    if (status.value == GameStatus.playing) return;
+    overlays.add('download');
+  }
+
+  void closeDownloads() => overlays.remove('download');
+
   /// True while the main menu is the frontmost screen (used so the keyboard
   /// shortcut does not start a run from inside the store or another panel).
   bool get isMenuVisible =>
@@ -524,6 +532,7 @@ class SuperJumpGame extends FlameGame with HasKeyboardHandlerComponents {
       !overlays.isActive('players') &&
       !overlays.isActive('records') &&
       !overlays.isActive('sync') &&
+      !overlays.isActive('download') &&
       !overlays.isActive('profile');
 
   /// Sends the finished run to the shared board and returns the player's rank
