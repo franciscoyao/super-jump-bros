@@ -11,6 +11,16 @@ on:
 permissions:
   contents: write
 
+# Only one build per branch at a time. GitHub's macOS arm64 runners are
+# capacity-constrained, and running the same branch twice at once requests two
+# sets of macOS runners (macOS + iOS). The stale run then starves the iOS job,
+# which is cancelled after ~15 minutes without ever acquiring a runner. A new
+# push cancels the older run so the scarce macOS runners only serve the newest
+# code.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 env:
   FLUTTER_VERSION: "3.50.1"
   RELEASE_TAG: latest
