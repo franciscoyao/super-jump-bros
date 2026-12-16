@@ -98,6 +98,11 @@ jobs:
   macos:
     name: macOS
     runs-on: macos-latest
+    # GitHub's macOS arm64 runners are capacity-limited: a job that does not get
+    # a runner is cancelled after ~15 minutes. Treat the Apple jobs as
+    # best-effort so they never fail the whole run or block the other
+    # downloads (the newest macOS/iOS builds stay on the release otherwise).
+    continue-on-error: true
     steps:
       - uses: actions/checkout@v5
       - uses: subosito/flutter-action@v2
@@ -117,6 +122,9 @@ jobs:
   ios:
     name: iOS (unsigned)
     runs-on: macos-latest
+    # See the macOS job: capacity-limited arm64 runners can cancel this job
+    # before it starts, which must not block the other platform downloads.
+    continue-on-error: true
     steps:
       - uses: actions/checkout@v5
       - uses: subosito/flutter-action@v2
@@ -138,9 +146,13 @@ jobs:
   release:
     name: Publish downloads
     needs: [android, linux, windows, macos, ios]
+    # Publish whatever was built even if a platform failed or was cancelled, so
+    # one bad platform never blocks the rest of the downloads.
+    if: always()
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v8
+        continue-on-error: true
         with:
           path: dist
           merge-multiple: true
@@ -148,9 +160,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          ls -lh dist
+          ls -lh dist || true
           gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
             gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --latest \
               --title "Download Super Jump Bros" \
               --notes "One-click downloads for every platform. Play instantly in your browser: https://franciscoyao.github.io/super-jump-bros/"
-          gh release upload "$RELEASE_TAG" dist/* --repo "$GITHUB_REPOSITORY" --clobber
+          if ls dist/* >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" dist/* --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            echo "No new artifacts were produced; keeping the existing downloads."
+          fi
